@@ -324,14 +324,18 @@ final class ImmortalView: NSView {
 }
 
 final class GlassView: NSVisualEffectView {
+}
+
+// 玻璃质感画在普通图层上：放在毛玻璃材质之上，不被 vibrancy 去饱和
+final class GlassOverlayView: NSView {
     private static let frost: NSImage = {
         let side: CGFloat = 96
         let img = NSImage(size: NSSize(width: side, height: side))
         img.lockFocus()
-        for _ in 0..<3200 {
+        for _ in 0..<1800 {
             let x = CGFloat.random(in: 0..<side)
             let y = CGFloat.random(in: 0..<side)
-            let a = CGFloat.random(in: 0.03...0.12)
+            let a = CGFloat.random(in: 0.015...0.04)
             (Bool.random() ? NSColor.white : NSColor.black).withAlphaComponent(a).setFill()
             NSRect(x: x, y: y, width: 1, height: 1).fill()
         }
@@ -340,36 +344,54 @@ final class GlassView: NSVisualEffectView {
     }()
 
     override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 16, yRadius: 16)
-        NSColor.white.withAlphaComponent(0.16).setFill()
-        path.fill()
-        if let g = NSGradient(colors: [NSColor.white.withAlphaComponent(0.28), NSColor.white.withAlphaComponent(0.0)]) {
+        NSGraphicsContext.saveGraphicsState()
+        path.addClip()
+
+        // 冷调色偏：顶部几乎透明，底部略沉，模拟玻璃厚度
+        let topTint = NSColor(srgbRed: 0.90, green: 0.94, blue: 1.0, alpha: 0.10)
+        let bottomTint = NSColor(srgbRed: 0.76, green: 0.82, blue: 0.95, alpha: 0.28)
+        if let g = NSGradient(starting: topTint, ending: bottomTint) {
             g.draw(in: path, angle: -90)
         }
-        let spot = NSPoint(x: bounds.minX + 34, y: bounds.maxY - 10)
-        if let r = NSGradient(colors: [NSColor.white.withAlphaComponent(0.16), NSColor.white.withAlphaComponent(0.0)]) {
-            r.draw(fromCenter: spot, radius: 90, toCenter: spot, radius: 0)
+
+        // 顶部苹果式高光
+        if let s = NSGradient(colors: [NSColor.white.withAlphaComponent(0.24), NSColor.white.withAlphaComponent(0.0)]) {
+            s.draw(in: NSRect(x: 0, y: bounds.height * 0.45, width: bounds.width, height: bounds.height * 0.55), angle: -90)
         }
+
+        // 左上柔光
+        if let rg = NSGradient(colors: [NSColor.white.withAlphaComponent(0.22), NSColor.white.withAlphaComponent(0.0)]) {
+            rg.draw(in: path, relativeCenterPosition: NSPoint(x: -0.55, y: 0.30))
+        }
+
         NSColor(patternImage: Self.frost).setFill()
         path.fill()
 
-        NSGraphicsContext.saveGraphicsState()
-        path.addClip()
-        if let b = NSGradient(colors: [NSColor.black.withAlphaComponent(0.0), NSColor.black.withAlphaComponent(0.06)]) {
-            b.draw(in: NSRect(x: 0, y: 0, width: bounds.width, height: 18), angle: -90)
+        // 底部内阴影，托出圆角与厚度
+        if let b = NSGradient(colors: [NSColor.black.withAlphaComponent(0.0), NSColor.black.withAlphaComponent(0.08)]) {
+            b.draw(in: NSRect(x: 0, y: 0, width: bounds.width, height: 22), angle: -90)
         }
+        NSGraphicsContext.restoreGraphicsState()
+
+        // 上缘亮边、下缘暗边 + 整体细边
+        NSGraphicsContext.saveGraphicsState()
+        NSBezierPath(rect: NSRect(x: 0, y: bounds.height / 2, width: bounds.width, height: bounds.height / 2)).addClip()
+        NSColor.white.withAlphaComponent(0.90).setStroke()
+        path.lineWidth = 1
+        path.stroke()
+        NSGraphicsContext.restoreGraphicsState()
+
+        NSGraphicsContext.saveGraphicsState()
+        NSBezierPath(rect: NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height / 2)).addClip()
+        NSColor.black.withAlphaComponent(0.10).setStroke()
+        path.lineWidth = 1
+        path.stroke()
         NSGraphicsContext.restoreGraphicsState()
 
         NSColor.white.withAlphaComponent(0.25).setStroke()
         path.lineWidth = 1
         path.stroke()
-        NSGraphicsContext.saveGraphicsState()
-        NSBezierPath(rect: NSRect(x: 0, y: bounds.height / 2, width: bounds.width, height: bounds.height / 2)).addClip()
-        NSColor.white.withAlphaComponent(0.70).setStroke()
-        path.lineWidth = 1
-        path.stroke()
-        NSGraphicsContext.restoreGraphicsState()
     }
 }
 
@@ -411,13 +433,16 @@ final class PopoverController: NSViewController {
     override func loadView() {
         preferredContentSize = NSSize(width: W, height: H)
         let v = GlassView(frame: NSRect(x: 0, y: 0, width: W, height: H))
-        v.material = .fullScreenUI
+        v.material = .popover
         v.blendingMode = .behindWindow
         v.state = .active
         v.wantsLayer = true
         v.layer?.cornerRadius = 16
         v.layer?.masksToBounds = true
         view = v
+
+        let overlay = GlassOverlayView(frame: NSRect(x: 0, y: 0, width: W, height: H))
+        v.addSubview(overlay)
 
         lunarYearLabel.font = .systemFont(ofSize: 10.5)
         lunarYearLabel.textColor = .tertiaryLabelColor
