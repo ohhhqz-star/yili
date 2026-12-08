@@ -374,24 +374,13 @@ final class GlassOverlayView: NSView {
         }
         NSGraphicsContext.restoreGraphicsState()
 
-        // 上缘亮边、下缘暗边 + 整体细边
-        NSGraphicsContext.saveGraphicsState()
-        NSBezierPath(rect: NSRect(x: 0, y: bounds.height / 2, width: bounds.width, height: bounds.height / 2)).addClip()
-        NSColor.white.withAlphaComponent(0.90).setStroke()
-        path.lineWidth = 1
-        path.stroke()
-        NSGraphicsContext.restoreGraphicsState()
-
+        // 下缘暗边，托出圆角
         NSGraphicsContext.saveGraphicsState()
         NSBezierPath(rect: NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height / 2)).addClip()
         NSColor.black.withAlphaComponent(0.10).setStroke()
         path.lineWidth = 1
         path.stroke()
         NSGraphicsContext.restoreGraphicsState()
-
-        NSColor.white.withAlphaComponent(0.25).setStroke()
-        path.lineWidth = 1
-        path.stroke()
     }
 }
 
